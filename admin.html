@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex">
+<title>MyHome 管理画面</title>
+<style>
+  :root { --brand:#3F5F4E; --brand-d:#3F5F4E; --ok:#2e9e6a; --bg:#f6f8f5; --line:#e2e9e4; --txt:#27332c; --sub:#66756c; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:var(--txt); font-size:15px; }
+  header { background:var(--brand); color:#fff; padding:14px 16px; font-weight:bold; font-size:17px; }
+  header small { display:block; font-weight:normal; font-size:12px; opacity:.9; margin-top:2px; }
+  main { padding:12px; max-width:560px; margin:0 auto; padding-bottom:40px; }
+  .card { background:#fff; border-radius:14px; padding:12px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .mnav { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .mnav button { border:none; background:#e8f0ea; border-radius:10px; width:48px; height:38px; font-size:20px; color:var(--txt); }
+  .mnav b { font-size:17px; }
+  .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .wd { text-align:center; font-size:12px; color:var(--sub); padding:2px 0; }
+  .wd.sun { color:#d33; } .wd.sat { color:#36c; }
+  .day { min-height:58px; border-radius:10px; background:#f3f6f4; border:2px solid transparent; padding:4px 1px; text-align:center; font-size:14px; cursor:pointer; user-select:none; }
+  .day.empty { background:none; cursor:default; }
+  .day.past { color:#ccc; cursor:default; background:#f6f6f6; }
+  .day.today .n { background:var(--txt); color:#fff; border-radius:50%; display:inline-block; width:22px; line-height:22px; }
+  .day.sel { border-color:var(--brand); background:#dfeae3; }
+  .day .tag { display:block; font-size:10px; border-radius:6px; margin:2px 2px 0; padding:1px 0; }
+  .tag.chg { background:#fdf0d8; color:#94650f; }
+  .tag.off { background:#f3e3df; color:#a8442f; }
+  .day.closed { background:none; color:#b3bdb7; }
+  .tag.rsv { background:#d5e6dc; color:var(--brand-d); }
+  .legend { font-size:11px; color:var(--sub); margin-top:8px; }
+  .legend .tag { display:inline-block; padding:1px 6px; margin-right:4px; border-radius:6px; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .chip { border:1px solid #cfdbd3; background:#fff; border-radius:999px; padding:8px 13px; font-size:14px; color:var(--txt); }
+  .chip.on { background:var(--brand); border-color:var(--brand); color:#fff; }
+  label.f { display:block; font-size:12px; color:var(--sub); margin:12px 0 5px; }
+  select { font-size:17px; padding:8px 10px; border-radius:10px; border:1px solid #cfdbd3; background:#fff; color:var(--txt); }
+  .btn { display:block; width:100%; border:none; border-radius:12px; padding:14px; font-size:16px; font-weight:bold; margin-top:12px; }
+  .btn.main { background:var(--brand); color:#fff; }
+  .btn.danger { background:#fff; color:#d33; border:1px solid #f0c0c0; }
+  .btn.plain { background:#e8f0ea; color:var(--txt); font-weight:normal; }
+  h3 { font-size:15px; margin:2px 0 6px; }
+  .hint { color:var(--sub); font-size:13px; margin:4px 0; line-height:1.6; }
+  .item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 0; border-top:1px solid var(--line); font-size:14px; }
+  .del { border:none; background:#fdeaea; color:#d33; border-radius:8px; padding:7px 12px; font-size:13px; flex:none; }
+  .rsvline { font-size:13px; color:var(--brand-d); padding:6px 0 0; }
+  .rsvline.cx, .rl.cx .who { color:#aaa; text-decoration:line-through; }
+  .rl { padding:9px 0; border-top:1px solid var(--line); font-size:14px; line-height:1.55; }
+  .rl:first-of-type { border-top:none; }
+  .rl .when { font-weight:bold; }
+  .rl .who { color:var(--txt); }
+  .rl .sub { color:var(--sub); font-size:12px; }
+  .rl .cxtag { display:inline-block; background:#eee; color:#888; font-size:11px; border-radius:6px; padding:1px 6px; margin-left:6px; text-decoration:none; font-weight:normal; }
+  .rl a { color:var(--brand-d); }
+  .tabs { display:flex; gap:6px; margin-bottom:6px; flex-wrap:wrap; }
+  .rl .no { display:inline-block; background:#e8f0ea; color:var(--txt); font-size:11px; border-radius:6px; padding:1px 6px; margin-left:6px; font-weight:normal; }
+  .rl .dbtn { color:#d33; border-color:#f0c0c0; }
+  .rl .btns { display:flex; gap:6px; justify-content:flex-end; margin-top:5px; }
+  .rl .mbtn { border:1px solid #cfdbd3; background:#fff; border-radius:8px; padding:5px 10px; font-size:12px; color:var(--brand-d); }
+  .pick { display:flex; align-items:center; gap:10px; padding:9px 2px; border-top:1px solid var(--line); font-size:14px; }
+  .pick:first-of-type { border-top:none; }
+  .pick input { width:22px; height:22px; flex:none; accent-color:var(--brand); }
+  .pick small { color:var(--sub); }
+  nav { display:flex; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  nav button { flex:1; border:none; background:none; font-size:11px; line-height:1.5; padding:7px 2px 6px; color:var(--sub); border-bottom:3px solid transparent; font-family:inherit; }
+  nav button.on { color:var(--brand); font-weight:bold; border-color:var(--brand); }
+  #formBg { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:flex-end; justify-content:center; z-index:7; }
+  #formBox { background:#fff; border-radius:18px 18px 0 0; padding:18px 16px 24px; width:100%; max-width:560px; max-height:92vh; overflow:auto; }
+  #formErr { color:#d33; font-size:14px; margin:10px 0 0; }
+  #formBox .in, #formBox select { width:100%; font-size:16px; font-family:inherit; padding:10px; border-radius:10px; border:1px solid #cfdbd3; background:#fff; }
+  #formBox .hr { display:flex; align-items:center; gap:5px; margin-bottom:6px; }
+  #formBox .hr b { width:1.6em; flex:none; }
+  #formBox .hr select { width:auto; flex:1; min-width:0; padding:8px 4px; font-size:15px; }
+  .slots { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .slots .chip { padding:9px 0; border-radius:10px; }
+  .edit { border:1px solid #cfdbd3; background:#fff; border-radius:8px; padding:7px 12px; font-size:13px; flex:none; color:var(--brand); }
+  .item small { color:var(--sub); }
+  .pill { display:inline-block; font-size:11px; border-radius:6px; padding:1px 6px; margin-left:6px; background:#dfeae3; color:var(--brand); }
+  .pill.g { background:#eee; color:#888; }
+  input.memo { width:100%; font-size:16px; font-family:inherit; padding:10px; border-radius:10px; border:1px solid #cfdbd3; }
+  textarea.msg { width:100%; min-height:120px; font-size:16px; font-family:inherit; padding:10px; border-radius:10px; border:1px solid #cfdbd3; resize:vertical; }
+  #askBg { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:center; justify-content:center; z-index:20; padding:16px; }
+  #askBox { background:#fff; border-radius:16px; padding:18px 16px 14px; width:100%; max-width:380px; max-height:90vh; overflow:auto; }
+  #askMsg { margin:0 0 6px; font-size:15px; line-height:1.7; white-space:pre-line; }
+  #askBox .btn { margin-top:10px; }
+  .msg { text-align:center; padding:28px 16px; line-height:1.8; white-space:pre-line; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#333; color:#fff; padding:11px 16px; border-radius:10px; font-size:14px; opacity:0; transition:opacity .3s; pointer-events:none; z-index:9; max-width:90%; text-align:center; }
+  #toast.show { opacity:.95; }
+  #loading { position:fixed; inset:0; background:rgba(255,255,255,.6); display:none; align-items:center; justify-content:center; z-index:8; font-size:15px; }
+</style>
+</head>
+<body>
+<header>MyHome<small id="shop">管理画面</small></header>
+<nav id="nav"><button data-p="resv" class="on">📋<br>予約</button><button data-p="shift">📅<br>出勤・休み</button><button data-p="staff">👤<br>セラピスト</button><button data-p="menu">💆<br>コース・割引</button></nav>
+<main id="app">
+  <section id="p-resv">
+  <button class="btn main" id="newBtn" style="margin:0 0 12px">☎ 電話予約を入力する</button>
+  <div class="card">
+    <h3 id="rlTitle">📋 これからのご予約</h3>
+    <div class="tabs"><button class="chip on" id="tabA">予約中</button><button class="chip" id="tabC">キャンセル</button><button class="chip" id="tabM">✉ メッセージ</button></div>
+    <div id="rlist"></div>
+  </div>
+  </section>
+
+  <section id="p-shift" hidden>
+
+  <div class="card">
+    <div class="mnav"><button id="prev" aria-label="前の月">‹</button><b id="mtitle"></b><button id="next" aria-label="次の月">›</button></div>
+    <div class="grid" id="cal"></div>
+    <div class="legend"><span class="tag rsv">予約</span>入っている予約の数　<span class="tag off">休み</span>追加した休み　<span class="tag chg">変更</span>出勤時間を変えた日　色の薄い日は出勤なし</div>
+  </div>
+
+  <div class="card">
+    <h3 id="selTitle">日付を選んでください</h3>
+    <p class="hint" id="selHint">出勤時間や休みを変えたい日をタップしてください（複数選べます）。</p>
+    <div id="addBox" style="display:none">
+      <label class="f">だれの設定</label>
+      <div class="row" id="who"></div>
+      <label class="f">内容</label>
+      <div class="row" id="span"></div>
+      <div class="row" id="timeRow" style="display:none">
+        <div><label class="f">開始</label><select id="st"></select></div>
+        <span style="margin-top:30px">〜</span>
+        <div><label class="f">終了</label><select id="en"></select></div>
+      </div>
+      <div id="memoRow"><label class="f" for="memo">メモ（任意・お客様には見えません）</label>
+      <input class="memo" id="memo" maxlength="100" placeholder="例：研修のため"></div>
+      <button class="btn main" id="addBtn">登録する</button>
+      <button class="btn plain" id="unsel">選択を解除</button>
+    </div>
+  </div>
+
+  <div id="details"></div>
+  </section>
+
+  <section id="p-staff" hidden>
+    <div class="card"><h3>セラピスト</h3><p class="hint">「指名可能」の人だけが、お客様の指名リストに出ます。だれも指名可能でないときは、担当を選ぶ画面は出ず、順番に自動で割り当てます。</p><div id="staffList"></div><button class="btn plain" id="addStaff">＋ セラピストを追加</button></div>
+    <div class="card"><h3>お店の営業時間</h3><div id="hoursList"></div><button class="btn plain" id="editHours">営業時間・定休日を変更</button></div>
+  </section>
+
+  <section id="p-menu" hidden>
+    <div class="card"><h3>コース</h3><div id="menuList"></div><button class="btn plain" id="addMenu">＋ コースを追加</button></div>
+    <div class="card"><h3>割引</h3><p class="hint">予約画面の一番上に出ます。お客様が選ぶと、割引後の料金が表示されます。</p><div id="discList"></div><button class="btn plain" id="addDisc">＋ 割引を追加</button></div>
+  </section>
+</main>
+<div id="formBg"><div id="formBox"><h3 id="formTitle"></h3><div id="formBody"></div><p id="formErr"></p><button class="btn main" id="formOk">保存する</button><button class="btn danger" id="formDel">削除する</button><button class="btn plain" id="formNo">閉じる</button></div></div>
+<div id="toast"></div>
+<div id="loading">読み込み中…</div>
+<div id="askBg"><div id="askBox"><h3 id="askTitle" style="display:none"></h3><p id="askMsg"></p><label id="askChkRow" class="pick" style="display:none"><input type="checkbox" id="askChk"><span id="askChkLabel"></span></label><button class="btn main" id="askYes">削除する</button><button class="btn plain" id="askNo">やめる</button></div></div>
+
+<script src="config.js"></script>
+<script>
+const KEY = new URLSearchParams(location.search).get('key') || '';
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+let data = { blocks: [], resvs: [], today: '', staff: [], hours: [], shifts: [], menus: [], discounts: [] };
+let view = null;
+let whoSel = '', kind = 'off';   // kind：off=終日休み / part=時間を決めて休み / work=出勤時間を変える
+let formReady = false;
+let drawForm = null;
+const sel = new Set();
+
+const $ = function (id) { return document.getElementById(id); };
+const pad = function (n) { return ('0' + n).slice(-2); };
+function ymd(y, m, d) { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate()); }
+function wdOf(s) { return new Date(s + 'T00:00:00Z').getUTCDay(); }
+function fmt(s) { const p = s.split('-'); return (+p[1]) + '/' + (+p[2]) + '(' + WD[wdOf(s)] + ')'; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 2500); }
+function busy(b) { $('loading').style.display = b ? 'flex' : 'none'; }
+function showMessage(text) {
+  $('nav').style.display = 'none';
+  $('app').innerHTML = '';
+  const c = document.createElement('div');
+  c.className = 'card msg';
+  c.textContent = text;
+  $('app').appendChild(c);
+}
+
+// LINEのブラウザでは confirm() が出ないことがあるので、画面内の確認ボックスを使う
+function ask(msg, yesLabel, opt) {
+  opt = opt || {};
+  return new Promise(function (resolve) {
+    $('askTitle').style.display = opt.title ? 'block' : 'none';
+    $('askTitle').textContent = opt.title || '';
+    $('askMsg').textContent = msg;
+    $('askChkRow').style.display = opt.check ? 'flex' : 'none';
+    $('askChkLabel').textContent = opt.check || '';
+    $('askChk').checked = !!opt.checked;
+    $('askNo').style.display = opt.only ? 'none' : 'block';
+    $('askYes').textContent = yesLabel || '削除する';
+    $('askYes').style.background = opt.danger ? '#d33' : '';
+    $('askBg').style.display = 'flex';
+    const done = function (v) { $('askBg').style.display = 'none'; resolve(v); };
+    $('askYes').onclick = function () { done(true); };
+    $('askNo').onclick = function () { done(false); };
+  });
+}
+
+function call(fn) {
+  busy(true);
+  const args = [KEY].concat(Array.prototype.slice.call(arguments, 1));
+  return window.callApi(fn, args).then(function (v) { busy(false); return v; }, function (e) { busy(false); toast(e.message); throw e; });
+}
+
+async function load(first) {
+  try {
+    data = await call('adminGetData');
+  } catch (e) {
+    if (first) showMessage(e.message);
+    return;
+  }
+  $('shop').textContent = data.shopName + ' 管理画面';
+  document.title = data.shopName + ' 管理画面';
+  if (!formReady) { initForm(); formReady = true; } else drawForm();
+  if (!view) { const p = data.today.split('-'); view = { y: +p[0], m: +p[1] }; }
+  sel.forEach(function (s) { if (s < data.today) sel.delete(s); });
+  render();
+}
+
+function render() { renderList(); renderCal(); renderSel(); renderStaffTab(); renderMenuTab(); }
+function active() { return data.staff.filter(function (x) { return x.visible; }); }
+
+let listMode = 'active';
+const msgSel = new Set();
+let msgText = '';
+function sortByTime(list) { return list.slice().sort(function (a, b) { return (a.date + a.start).localeCompare(b.date + b.start); }); }
+function renderList() {
+  const cx = listMode === 'cancel';
+  $('rlTitle').textContent = '📋 これからのご予約（' + data.resvs.length + '件）';
+  $('tabA').className = 'chip' + (listMode === 'active' ? ' on' : '');
+  $('tabC').className = 'chip' + (cx ? ' on' : '');
+  $('tabM').className = 'chip' + (listMode === 'msg' ? ' on' : '');
+  $('tabC').textContent = 'キャンセル' + ((data.cancels || []).length ? '（' + data.cancels.length + '）' : '');
+  const box = $('rlist');
+  box.innerHTML = '';
+  if (listMode === 'msg') { renderMsg(box); return; }
+  const src = sortByTime(cx ? data.cancels || [] : data.resvs);
+  if (!src.length) { box.innerHTML = '<p class="hint">' + (cx ? 'キャンセルされた予約はありません。' : 'これからのご予約はまだありません。') + '</p>'; return; }
+  src.forEach(function (r) {
+    const e = document.createElement('div');
+    e.className = 'rl' + (cx ? ' cx' : '');
+    const tel = r.tel ? '<a href="tel:' + esc(r.tel.replace(/[^0-9+]/g, '')) + '">☎ ' + esc(r.tel) + '</a>' : '';
+    e.innerHTML = '<div class="when">' + fmt(r.date) + ' ' + r.start + '〜' + r.end + (r.id ? '<span class="no">No.' + esc(r.id) + '</span>' : '') + (r.phone ? '<span class="no">☎電話</span>' : '') + (cx ? '<span class="cxtag">キャンセル</span>' : '') + '</div>'
+      + '<div class="who">' + esc(r.name) + ' 様　' + '</div>'
+      + '<div class="sub">' + esc(r.menu) + (r.price ? '　' + esc(r.price) : '') + (r.disc ? '（' + esc(r.disc) + '）' : '') + '</div>'
+      + '<div class="sub">担当：' + esc(r.staff) + (r.nominated === undefined ? '' : r.nominated ? '（指名）' : '（フリー）') + (tel ? '　' + tel : '') + '</div>'
+      + (r.note ? '<div class="sub">📝 ' + esc(r.note) + '</div>' : '')
+      + (cx ? '' : '<div class="btns">' + '<button class="mbtn dbtn">キャンセル</button><button class="mbtn sbtn">担当変更</button>' + (r.line ? '<button class="mbtn send">✉ 送る</button>' : '') + '</div>');
+    if (!cx) {
+      e.querySelector('.sbtn').onclick = function () { changeStaff(r); };
+      if (r.line) e.querySelector('.send').onclick = function () { msgSel.clear(); msgSel.add(r.id); listMode = 'msg'; renderList(); };
+      e.querySelector('.dbtn').onclick = function () { deleteResv(r); };
+    }
+    box.appendChild(e);
+  });
+}
+
+// ---------- 予約のキャンセル（内容を見せて確認） ----------
+async function deleteResv(r) {
+  const lines = [
+    '予約番号：' + r.id,
+    '日時：' + fmt(r.date) + ' ' + r.start + '〜' + r.end,
+    'お名前：' + r.name + ' 様',
+    r.tel ? '電話：' + r.tel : '',
+    'コース：' + r.menu,
+    '担当：' + r.staff + (r.nominated ? '（指名）' : '（フリー）'),
+    r.price ? '料金：' + r.price + (r.disc ? '（' + r.disc + '）' : '') : '',
+    r.note ? 'ご要望：' + r.note : '',
+  ].filter(Boolean);
+  const ok = await ask(lines.join('\n') + '\n\nこの予約を本当にキャンセルしてよろしいですか？\n（この時間は空きに戻ります）', 'キャンセルする',
+    { title: '⚠ 予約のキャンセル', check: r.line ? 'お客様にLINEでキャンセルのお知らせを送る' : '', checked: r.line, danger: true });
+  if (!ok) return;
+  const notify = r.line && $('askChk').checked;
+  let res;
+  try { res = await call('adminCancelResv', r.id, notify); } catch (e) { return; }
+  toast('予約をキャンセルしました' + (notify ? (res.notified ? '（お客様にお知らせしました）' : '（お知らせは送れませんでした）') : ''));
+  await load();
+}
+
+// ---------- 予約中のお客様にメッセージ ----------
+function renderMsg(box) {
+  const list = sortByTime(data.resvs).filter(function (r) { return r.line; });   // 電話予約の方にはLINEで送れない
+  // もう予約中でない番号は選択から外す
+  Array.from(msgSel).forEach(function (id) { if (!list.some(function (r) { return r.id === id; })) msgSel.delete(id); });
+  if (!list.length) { box.innerHTML = '<p class="hint">メッセージを送れる予約中のお客様がいません。</p>'; return; }
+  const head = document.createElement('div');
+  head.className = 'row';
+  head.style.justifyContent = 'space-between';
+  head.innerHTML = '<span class="hint">送る相手を選んでください</span>';
+  const all = document.createElement('button');
+  all.className = 'chip';
+  const allOn = msgSel.size === list.length;
+  all.textContent = allOn ? '選択を解除' : '全員を選ぶ';
+  all.onclick = function () { if (allOn) msgSel.clear(); else list.forEach(function (r) { msgSel.add(r.id); }); renderList(); };
+  head.appendChild(all);
+  box.appendChild(head);
+  list.forEach(function (r) {
+    const l = document.createElement('label');
+    l.className = 'pick';
+    const c = document.createElement('input');
+    c.type = 'checkbox';
+    c.checked = msgSel.has(r.id);
+    c.onchange = function () { c.checked ? msgSel.add(r.id) : msgSel.delete(r.id); updateSendBtn(); };
+    const t = document.createElement('span');
+    t.innerHTML = '<b>' + esc(r.name) + ' 様</b><br><small>' + fmt(r.date) + ' ' + r.start + '〜　No.' + esc(r.id) + '</small>';
+    l.appendChild(c); l.appendChild(t);
+    box.appendChild(l);
+  });
+  const lb = document.createElement('label');
+  lb.className = 'f';
+  lb.textContent = 'メッセージ（お客様のLINEに届きます）';
+  box.appendChild(lb);
+  const ta = document.createElement('textarea');
+  ta.className = 'msg';
+  ta.id = 'msgText';
+  ta.maxLength = 1000;
+  ta.placeholder = '例：明日のご来店お待ちしております。動きやすい服装でお越しください。';
+  ta.value = msgText;
+  ta.oninput = function () { msgText = ta.value; updateSendBtn(); };
+  box.appendChild(ta);
+  const p = document.createElement('p');
+  p.className = 'hint';
+  p.textContent = '先頭に「【' + data.shopName + 'より】〇〇様（ご予約日時・予約番号）」が自動で付きます。';
+  box.appendChild(p);
+  const b = document.createElement('button');
+  b.className = 'btn main';
+  b.id = 'sendBtn';
+  b.onclick = sendMsg;
+  box.appendChild(b);
+  updateSendBtn();
+}
+function updateSendBtn() {
+  const b = $('sendBtn');
+  if (!b) return;
+  const ok = msgSel.size > 0 && msgText.trim();
+  b.disabled = !ok;
+  b.style.opacity = ok ? 1 : .5;
+  b.textContent = msgSel.size ? msgSel.size + '件のお客様に送る' : '送る相手を選んでください';
+}
+async function sendMsg() {
+  const ids = Array.from(msgSel);
+  const names = data.resvs.filter(function (r) { return msgSel.has(r.id); }).map(function (r) { return r.name + ' 様'; });
+  if (!(await ask(names.join('、') + '\nにメッセージを送ります。\n\n' + msgText.trim(), '送信する'))) return;
+  let r;
+  try { r = await call('adminSendMessage', ids, msgText.trim()); } catch (e) { return; }
+  toast(r.sent + '人に送りました' + (r.failed ? '（' + r.failed + '人は送れませんでした）' : ''));
+  msgText = '';
+  msgSel.clear();
+  renderList();
+}
+
+function renderCal() {
+  $('mtitle').textContent = view.y + '年' + view.m + '月';
+  const g = $('cal');
+  g.innerHTML = '';
+  WD.forEach(function (w, i) {
+    const e = document.createElement('div');
+    e.className = 'wd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '');
+    e.textContent = w;
+    g.appendChild(e);
+  });
+  const startWd = wdOf(ymd(view.y, view.m, 1));
+  const days = new Date(Date.UTC(view.y, view.m, 0)).getUTCDate();
+  for (let i = 0; i < startWd; i++) { const e = document.createElement('div'); e.className = 'day empty'; g.appendChild(e); }
+  for (let d = 1; d <= days; d++) {
+    const s = ymd(view.y, view.m, d);
+    const past = s < data.today;
+    const bs = data.blocks.filter(function (b) { return b.date === s; });
+    const full = bs.some(function (b) { return !b.staff && !b.start; });
+    const closed = active().every(function (x) { return !workOf(x, s).length; });
+    const changed = data.shifts.some(function (x) { return x.date === s; });
+    const rs = data.resvs.filter(function (r) { return r.date === s; }).length;
+    const e = document.createElement('div');
+    e.className = 'day' + (past ? ' past' : closed ? ' closed' : '') + (s === data.today ? ' today' : '') + (sel.has(s) ? ' sel' : '');
+    e.innerHTML = '<span class="n">' + d + '</span>'
+      + (bs.length ? '<span class="tag off">' + (full ? '休み' : '一部休') + '</span>' : '')
+      + (changed ? '<span class="tag chg">変更</span>' : '')
+      + (rs ? '<span class="tag rsv">予約' + rs + '</span>' : '');
+    if (!past) e.onclick = function () { sel.has(s) ? sel.delete(s) : sel.add(s); render(); };
+    g.appendChild(e);
+  }
+}
+
+function renderSel() {
+  const list = Array.from(sel).sort();
+  $('selTitle').textContent = list.length ? '選択中：' + list.length + '日' : '日付を選んでください';
+  $('selHint').textContent = list.length ? list.map(fmt).join('、') : '出勤時間や休みを変えたい日をタップしてください（複数選べます）。';
+  $('addBox').style.display = list.length ? 'block' : 'none';
+
+  const det = $('details');
+  det.innerHTML = '';
+  list.forEach(function (s) {
+    const c = document.createElement('div');
+    c.className = 'card';
+    const bs = data.blocks.filter(function (b) { return b.date === s; }).sort(function (a, b) { return a.start.localeCompare(b.start); });
+    const rs = data.resvs.filter(function (r) { return r.date === s; }).sort(function (a, b) { return a.start.localeCompare(b.start); });
+    c.innerHTML = '<h3>' + fmt(s) + '</h3>';
+    active().forEach(function (x) {
+      const own = data.shifts.some(function (y) { return y.date === s && y.staff === x.name; });
+      const it = document.createElement('div');
+      it.className = 'item';
+      it.innerHTML = '<span>' + esc(x.name) + '　' + hoursText(workOf(x, s)) + (own ? '<span class="pill">この日だけ</span>' : '') + '</span>';
+      if (own) {
+        const b = document.createElement('button');
+        b.className = 'del';
+        b.textContent = '元に戻す';
+        b.onclick = async function () {
+          try { await call('adminSetShift', [s], [x.name], ''); } catch (e) { return; }
+          toast('いつもの出勤時間に戻しました');
+          await load();
+        };
+        it.appendChild(b);
+      }
+      c.appendChild(it);
+    });
+    bs.forEach(function (b) {
+      const label = (b.staff || '全員') + '　' + (b.start ? b.start + '〜' + b.end : '終日');
+      const it = document.createElement('div');
+      it.className = 'item';
+      it.innerHTML = '<span>⛔ ' + esc(label) + (b.memo ? '<br><small>' + esc(b.memo) + '</small>' : '') + '</span>';
+      const x = document.createElement('button');
+      x.className = 'del';
+      x.textContent = '解除';
+      x.onclick = async function () {
+        if (!(await ask(fmt(s) + ' ' + label + ' の休みを解除して、予約を受け付けますか？', '解除する'))) return;
+        try { await call('adminDeleteBlock', b); } catch (e) { return; }
+        toast('解除しました');
+        await load();
+      };
+      it.appendChild(x);
+      c.appendChild(it);
+    });
+    rs.forEach(function (r) {
+      const e = document.createElement('div');
+      e.className = 'rsvline';
+      e.textContent = '📌 予約 ' + r.start + '〜' + r.end + '　' + r.staff + '　' + r.menu + ' / ' + r.name + ' 様' + (r.tel ? '　☎ ' + r.tel : '');
+      c.appendChild(e);
+    });
+    (data.cancels || []).filter(function (r) { return r.date === s; }).forEach(function (r) {
+      const e = document.createElement('div');
+      e.className = 'rsvline cx';
+      e.textContent = '✖ キャンセル ' + r.start + '〜' + r.end + '　' + r.name + ' 様';
+      c.appendChild(e);
+    });
+    det.appendChild(c);
+  });
+}
+
+// その日の出勤時間（日別の変更 ＞ 曜日別×営業時間）。サーバーの workHours_ と同じ決まり
+function workOf(x, d) {
+  const own = data.shifts.filter(function (y) { return y.date === d && y.staff === x.name; })[0];
+  if (own) return own.hours;
+  const wd = wdOf(d), shop = data.hours[wd];
+  if (!x.hours[wd]) return shop;
+  const out = [];
+  shop.forEach(function (a) { x.hours[wd].forEach(function (b) {
+    const s = Math.max(a.s, b.s), e = Math.min(a.e, b.e);
+    if (s < e) out.push({ s: s, e: e });
+  }); });
+  return out;
+}
+function hoursText(h) { return h.length ? h.map(function (x) { return pad(Math.floor(x.s / 60)) + ':' + pad(x.s % 60) + '〜' + pad(Math.floor(x.e / 60)) + ':' + pad(x.e % 60); }).join('、') : '休み'; }
+
+function timeOpts() {
+  let h = '';
+  for (let m = 6 * 60; m <= 24 * 60; m += 15) h += '<option>' + pad(Math.floor(m / 60)) + ':' + pad(m % 60) + '</option>';
+  return h;
+}
+
+function initForm() {
+  ['st', 'en'].forEach(function (id) { $(id).innerHTML = timeOpts(); });
+  $('st').value = '12:00';
+  $('en').value = '13:00';
+
+  function chips(id, opts, get, set) {
+    const box = $(id);
+    box.innerHTML = '';
+    opts.forEach(function (o) {
+      const b = document.createElement('button');
+      b.className = 'chip' + (o[0] === get() ? ' on' : '');
+      b.textContent = o[1];
+      b.onclick = function () { set(o[0]); draw(); };
+      box.appendChild(b);
+    });
+  }
+  function draw() {
+    if (whoSel && !active().some(function (x) { return x.name === whoSel; })) whoSel = '';
+    chips('who', [['', '全員']].concat(active().map(function (x) { return [x.name, x.name]; })), function () { return whoSel; }, function (v) { whoSel = v; });
+    chips('span', [['off', '終日休み'], ['part', '時間を決めて休み'], ['work', '出勤時間を変える']], function () { return kind; }, function (v) {
+      kind = v;
+      if (v === 'part') { $('st').value = '12:00'; $('en').value = '13:00'; }
+      if (v === 'work') { $('st').value = '10:00'; $('en').value = '20:00'; }
+    });
+    $('timeRow').style.display = kind === 'off' ? 'none' : 'flex';
+    $('memoRow').style.display = kind === 'work' ? 'none' : 'block';
+  }
+  drawForm = draw;
+  draw();
+
+  $('addBtn').onclick = async function () {
+    const allDay = kind === 'off';
+    const st = allDay ? '' : $('st').value, en = allDay ? '' : $('en').value;
+    if (!allDay && st >= en) { toast('終了は開始より後にしてください'); return; }
+    if (kind === 'work') {
+      const who = whoSel ? [whoSel] : active().map(function (x) { return x.name; });
+      try { await call('adminSetShift', Array.from(sel), who, st + '-' + en); } catch (e) { return; }
+      toast('出勤時間を ' + st + '〜' + en + ' にしました');
+      await load();
+      return;
+    }
+    const n = data.resvs.filter(function (r) {
+      return sel.has(r.date) && (!whoSel || r.staff === whoSel) && (allDay || (r.start < en && r.end > st));
+    }).length;
+    if (n && !(await ask('この時間には予約が' + n + '件入っています。\n新しい予約は止まりますが、入っている予約は消えません。\nよろしいですか？', '予約を止める'))) return;
+    let r;
+    try { r = await call('adminAddBlocks', Array.from(sel), whoSel, st, en, $('memo').value.trim()); } catch (e) { return; }
+    toast(r.added + '日に登録しました' + (r.skipped ? '（' + r.skipped + '日は登録済み）' : ''));
+    $('memo').value = '';
+    await load();
+  };
+  $('unsel').onclick = function () { sel.clear(); render(); };
+  $('tabA').onclick = function () { listMode = 'active'; renderList(); };
+  $('tabC').onclick = function () { listMode = 'cancel'; renderList(); };
+  $('tabM').onclick = function () { listMode = 'msg'; renderList(); };
+  $('prev').onclick = function () { view.m--; if (view.m < 1) { view.m = 12; view.y--; } render(); };
+  $('next').onclick = function () { view.m++; if (view.m > 12) { view.m = 1; view.y++; } render(); };
+}
+
+// ---------- 画面の切りかえ ----------
+document.querySelectorAll('#nav button').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('#nav button').forEach(function (x) { x.classList.toggle('on', x === b); $('p-' + x.dataset.p).hidden = x !== b; });
+    window.scrollTo(0, 0);
+  };
+});
+
+// ---------- 入力フォーム（下から出る箱） ----------
+// fields：[{k, label, type:'text'|'num'|'area'|'check'|'pick'|'hours', v, ph, opts}]。save(値) が失敗したら、箱は閉じずにエラーを出す
+function openForm(title, fields, save, del, okLabel) {
+  $('formTitle').textContent = title;
+  $('formErr').textContent = '';
+  $('formOk').textContent = okLabel || '保存する';
+  $('formDel').style.display = del ? 'block' : 'none';
+  const body = $('formBody');
+  body.innerHTML = '';
+  const get = {};
+  fields.forEach(function (f) {
+    const w = document.createElement(f.type === 'check' ? 'label' : 'div');
+    if (f.type === 'check') {
+      w.className = 'pick';
+      w.innerHTML = '<input type="checkbox"><span></span>';
+      w.querySelector('span').textContent = f.label;
+      w.firstChild.checked = f.v;
+      get[f.k] = function () { return w.firstChild.checked; };
+    } else {
+      const l = document.createElement('label'); l.className = 'f'; l.textContent = f.label; w.appendChild(l);
+      if (f.type === 'pick') {
+        const r = document.createElement('div'); r.className = 'row'; w.appendChild(r);
+        let v = f.v;
+        const draw = function () {
+          r.innerHTML = '';
+          f.opts.forEach(function (o) {
+            const b = document.createElement('button'); b.className = 'chip' + (o[0] === v ? ' on' : ''); b.textContent = o[1];
+            b.onclick = function () { v = o[0]; draw(); };
+            r.appendChild(b);
+          });
+        };
+        draw();
+        get[f.k] = function () { return v; };
+      } else if (f.type === 'hours') {
+        const g = WD.map(function (d, i) { return hourRow(w, d, f.v[i], f.dflt); });
+        get[f.k] = function () { return g.map(function (x) { return x(); }); };
+      } else {
+        const i = document.createElement(f.type === 'area' ? 'textarea' : 'input');
+        i.className = 'in'; i.value = f.v || ''; i.placeholder = f.ph || ''; i.setAttribute('aria-label', f.label);
+        if (f.type === 'num') i.inputMode = 'numeric';
+        w.appendChild(i);
+        get[f.k] = function () { return i.value.trim(); };
+      }
+    }
+    body.appendChild(w);
+  });
+  $('formBg').style.display = 'flex';
+  $('formBox').scrollTop = 0;
+  const run = async function (fn) {
+    $('formErr').textContent = '';
+    try { await fn(); } catch (e) { $('formErr').textContent = e.message; return; }
+    closeForm();
+    toast('保存しました');
+    await load();
+  };
+  $('formOk').onclick = function () { const v = {}; Object.keys(get).forEach(function (k) { v[k] = get[k](); }); run(function () { return save(v); }); };
+  $('formDel').onclick = async function () { if (await ask('「' + del.name + '」を削除しますか？\n（入っている予約はそのまま残ります）')) run(del.run); };
+}
+function closeForm() { $('formBg').style.display = 'none'; }
+$('formNo').onclick = closeForm;
+
+// 曜日1行：いつもどおり／休み／時間指定。昼休みつきなど1つの時間帯で表せないものは、そのまま残せる
+function hourRow(box, label, v, dflt) {
+  const r = document.createElement('div');
+  r.className = 'hr';
+  const one = /^(\d\d?:\d\d)[-〜~](\d\d?:\d\d)$/.exec(v || '');
+  const other = v && v !== '休' && !one;
+  r.innerHTML = '<b></b><select class="m">' + (dflt ? '<option value="">営業時間どおり</option>' : '') + '<option value="休">休み</option><option value="t">時間指定</option>' + (other ? '<option value="k"></option>' : '') + '</select><select class="a">' + timeOpts() + '</select><select class="z">' + timeOpts() + '</select>';
+  const q = function (c) { return r.querySelector(c); };
+  q('b').textContent = label;
+  if (other) q('option[value=k]').textContent = v;
+  q('.a').value = one ? ('0' + one[1]).slice(-5) : '10:00';
+  q('.z').value = one ? ('0' + one[2]).slice(-5) : '20:00';
+  q('.m').value = other ? 'k' : one ? 't' : v || (dflt ? '' : '休');
+  const show = function () { const t = q('.m').value === 't'; q('.a').style.display = q('.z').style.display = t ? '' : 'none'; };
+  q('.m').onchange = show;
+  show();
+  box.appendChild(r);
+  return function () { const m = q('.m').value; return m === 't' ? q('.a').value + '-' + q('.z').value : m === 'k' ? v : m; };
+}
+
+// ---------- 一覧（セラピスト・営業時間・コース・割引） ----------
+function drawItems(id, list, html, edit, none) {
+  const box = $(id);
+  box.innerHTML = list.length ? '' : '<p class="hint">' + none + '</p>';
+  list.forEach(function (x) {
+    const it = document.createElement('div');
+    it.className = 'item';
+    it.innerHTML = '<span>' + html(x) + '</span>';
+    const b = document.createElement('button');
+    b.className = 'edit';
+    b.textContent = '編集';
+    b.onclick = function () { edit(x); };
+    it.appendChild(b);
+    box.appendChild(it);
+  });
+}
+const HIDDEN = '<span class="pill g">非表示</span>';
+function yen(p) { return p === '' ? '料金の表示なし' : '¥' + Number(p).toLocaleString('ja-JP'); }
+
+function renderStaffTab() {
+  drawItems('staffList', data.staff, function (x) {
+    return '<b>' + esc(x.name) + '</b>' + (x.nominate ? '<span class="pill">指名可能</span>' : '<span class="pill g">フリーのみ</span>') + (x.visible ? '' : HIDDEN) + (x.desc ? '<br><small>' + esc(x.desc) + '</small>' : '');
+  }, editStaff, 'まだ登録がありません。');
+  $('hoursList').innerHTML = WD.map(function (w, i) { return '<p class="hint">' + w + '：' + (data.hours[i].length ? hoursText(data.hours[i]) : '定休日') + '</p>'; }).join('');
+}
+function editStaff(x) {
+  const n = !x.name;
+  openForm(n ? 'セラピストを追加' : x.name, [
+    { k: 'name', label: '名前', v: x.name },
+    { k: 'nominate', label: '指名可能（お客様の指名リストに出す）', type: 'check', v: n || x.nominate },
+    { k: 'desc', label: '紹介（指名リストに表示・任意）', v: x.desc, ph: '例：もみほぐし歴10年。強めが得意です' },
+    { k: 'hours', label: 'いつもの出勤時間（日によって違うときは「出勤・休み」で変更）', type: 'hours', v: x.hoursText || [], dflt: true },
+    { k: 'visible', label: '予約を受け付ける（外すと、この人への新しい予約を止めます）', type: 'check', v: n || x.visible },
+  ], function (v) { return call('adminSaveStaff', x.name || '', v); },
+  n ? null : { name: x.name, run: function () { return call('adminDeleteItem', 'staff', x.name); } });
+}
+$('addStaff').onclick = function () { editStaff({}); };
+$('editHours').onclick = function () {
+  openForm('お店の営業時間', [{ k: 'hours', label: '定休日は「休み」にしてください', type: 'hours', v: data.hoursText }], function (v) { return call('adminSaveHours', v.hours); });
+};
+
+function renderMenuTab() {
+  drawItems('menuList', data.menus, function (m) {
+    return '<b>' + esc(m.name) + '</b>' + (m.visible ? '' : HIDDEN) + '<br><small>' + m.duration + '分・' + yen(m.price) + '</small>';
+  }, editMenu, 'まだ登録がありません。');
+  drawItems('discList', data.discounts, function (d) {
+    return '<b>' + esc(d.name) + '</b>' + (d.visible ? '' : HIDDEN) + '<br><small>' + (d.pct ? d.value + '%OFF' : d.value.toLocaleString('ja-JP') + '円OFF') + '</small>';
+  }, editDisc, 'まだ登録がありません。割引がないときは、予約画面に割引の欄は出ません。');
+}
+function editMenu(m) {
+  const n = !m.name;
+  openForm(n ? 'コースを追加' : 'コースの編集', [
+    { k: 'name', label: 'コース名', v: m.name, ph: '例：もみほぐし 60分' },
+    { k: 'duration', label: '時間（分）', type: 'num', v: m.duration, ph: '60' },
+    { k: 'price', label: '料金（円）', type: 'num', v: m.price, ph: '6000' },
+    { k: 'desc', label: '説明（任意）', type: 'area', v: m.desc },
+    { k: 'visible', label: '予約画面に表示する', type: 'check', v: n || m.visible },
+  ], function (v) { return call('adminSaveMenu', m.name || '', v); },
+  n ? null : { name: m.name, run: function () { return call('adminDeleteItem', 'menu', m.name); } });
+}
+$('addMenu').onclick = function () { editMenu({}); };
+function editDisc(d) {
+  const n = !d.name;
+  openForm(n ? '割引を追加' : '割引の編集', [
+    { k: 'name', label: '割引名', v: d.name, ph: '例：初回割引' },
+    { k: 'pct', label: '割引のしかた', type: 'pick', v: !!d.pct, opts: [[false, '円引き'], [true, '％引き']] },
+    { k: 'value', label: '割引の数字（1000円引きなら1000、10%引きなら10）', type: 'num', v: d.value },
+    { k: 'desc', label: '説明・条件（任意）', type: 'area', v: d.desc, ph: '例：初めてご来店の方' },
+    { k: 'visible', label: '予約画面に表示する', type: 'check', v: n || d.visible },
+  ], function (v) { return call('adminSaveDiscount', d.name || '', v); },
+  n ? null : { name: d.name, run: function () { return call('adminDeleteItem', 'disc', d.name); } });
+}
+$('addDisc').onclick = function () { editDisc({}); };
+
+// ---------- 担当の変更 ----------
+async function changeStaff(r) {
+  let names;
+  try { names = await call('adminFreeStaff', r.id); } catch (e) { return; }
+  if (!names.some(function (n) { return n !== r.staff; })) { toast('この時間に空いているセラピストが、ほかにいません'); return; }
+  openForm('担当の変更', [{ k: 'staff', type: 'pick', v: r.staff, opts: names.map(function (n) { return [n, n]; }),
+    label: fmt(r.date) + ' ' + r.start + '〜' + r.end + '　' + r.name + ' 様' + (r.nominated ? '（' + r.staff + 'さんをご指名の予約です）' : '') + '　空いている人：' }],
+  function (v) { return call('adminChangeStaff', r.id, v.staff); }, null, '変更する');
+}
+
+// ---------- 電話予約の入力 ----------
+$('newBtn').onclick = function () {
+  const menus = data.menus.filter(function (m) { return m.visible; }), discs = data.discounts.filter(function (d) { return d.visible; });
+  if (!menus.length || !active().length) { toast('先にコースとセラピストを登録してください'); return; }
+  const v = { menu: menus[0].name, disc: '', staff: '', date: data.today, time: '' };
+  let slots = [], seq = 0;
+  openForm('☎ 電話予約の入力', [], async function () {
+    if (!v.time) throw new Error('時間を選んでください。');
+    const r = await call('adminAddResv', Object.assign({ name: $('pName').value, tel: $('pTel').value, note: $('pNote').value }, v));
+    await ask('予約番号：' + r.id + '\n' + fmt(v.date) + ' ' + v.time + '〜\n' + v.menu + '\n担当：' + r.staff + '\n' + $('pName').value.trim() + ' 様', 'OK', { title: '✅ 予約を入れました', only: true });
+  }, null, '予約を入れる');
+  $('formBody').innerHTML = '<label class="f">コース</label><select id="pMenu"></select><div id="pDiscRow"><label class="f">割引</label><select id="pDisc"></select></div><p class="hint" id="pPrice"></p>'
+    + '<label class="f">日付</label><input class="in" type="date" id="pDate"><label class="f">担当</label><div class="row" id="pStaff"></div>'
+    + '<label class="f">時間</label><div class="slots" id="pTimes"></div><label class="f">お名前</label><input class="in" id="pName" maxlength="50"><label class="f">電話番号（任意）</label><input class="in" id="pTel" type="tel" maxlength="20"><label class="f">メモ（任意）</label><input class="in" id="pNote" maxlength="300">';
+  const opt = function (el, list) { list.forEach(function (o) { const x = document.createElement('option'); x.value = o[0]; x.textContent = o[1]; el.appendChild(x); }); };
+  opt($('pMenu'), menus.map(function (m) { return [m.name, m.name + '（' + m.duration + '分）']; }));
+  opt($('pDisc'), [['', 'なし']].concat(discs.map(function (d) { return [d.name, d.name]; })));
+  $('pDiscRow').style.display = discs.length ? 'block' : 'none';
+  $('pDate').value = v.date; $('pDate').min = data.today;
+  const price = function () {
+    const m = menus.filter(function (x) { return x.name === v.menu; })[0], d = discs.filter(function (x) { return x.name === v.disc; })[0];
+    if (m.price === '') { $('pPrice').textContent = ''; return; }
+    const p = !d ? +m.price : d.pct ? Math.floor(m.price * (100 - d.value) / 100) : Math.max(0, m.price - d.value);
+    $('pPrice').textContent = '料金：' + yen(p) + (d ? '（通常 ' + yen(m.price) + '）' : '');
+  };
+  const drawTimes = function () {
+    const s = $('pStaff'), t = $('pTimes');
+    s.innerHTML = ''; t.innerHTML = '';
+    [['', 'フリー（順番に自動）']].concat(active().map(function (x) { return [x.name, x.name]; })).forEach(function (o) {
+      const b = document.createElement('button'); b.className = 'chip' + (v.staff === o[0] ? ' on' : ''); b.textContent = o[1];
+      b.onclick = function () { v.staff = o[0]; drawTimes(); };
+      s.appendChild(b);
+    });
+    const ok = slots.filter(function (x) { return !v.staff || x[1].indexOf(v.staff) >= 0; }).map(function (x) { return pad(Math.floor(x[0] / 60)) + ':' + pad(x[0] % 60); });
+    if (ok.indexOf(v.time) < 0) v.time = '';
+    ok.forEach(function (h) {
+      const b = document.createElement('button'); b.className = 'chip' + (v.time === h ? ' on' : ''); b.textContent = h;
+      b.onclick = function () { v.time = h; drawTimes(); };
+      t.appendChild(b);
+    });
+    if (!ok.length) t.innerHTML = '<p class="hint" style="grid-column:1/-1">空いている時間がありません。</p>';
+  };
+  const reload = async function () {
+    price();
+    const my = ++seq;
+    let r;
+    try { r = await call('adminSlots', v.menu, v.date); } catch (e) { r = []; }
+    if (my !== seq) return;   // 続けて変更されたときは、最後の結果だけ使う
+    slots = r;
+    drawTimes();
+  };
+  $('pMenu').onchange = function () { v.menu = $('pMenu').value; reload(); };
+  $('pDisc').onchange = function () { v.disc = $('pDisc').value; price(); };
+  $('pDate').onchange = function () { v.date = $('pDate').value; reload(); };
+  reload();
+};
+
+if (!KEY) showMessage('このページは管理者専用です。\nLINEで「管理画面」と送って、届いたボタンから開いてください。');
+else load(true);
+</script>
+</body>
+</html>
