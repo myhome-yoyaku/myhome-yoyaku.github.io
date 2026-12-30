@@ -75,7 +75,10 @@
   .slots { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
   .slots .chip { padding:9px 0; border-radius:10px; }
   .edit { border:1px solid #cfdbd3; background:#fff; border-radius:8px; padding:7px 12px; font-size:13px; flex:none; color:var(--brand); }
-  .item small { color:var(--sub); }
+  .item small { color:var(--sub); white-space:pre-line; }
+  .item .acts { display:flex; gap:6px; flex:none; }
+  .edit.add { background:var(--brand); color:#fff; border-color:var(--brand); }
+  #formBox textarea.in { min-height:110px; resize:vertical; }
   .pill { display:inline-block; font-size:11px; border-radius:6px; padding:1px 6px; margin-left:6px; background:#dfeae3; color:var(--brand); }
   .pill.g { background:#eee; color:#888; }
   input.memo { width:100%; font-size:16px; font-family:inherit; padding:10px; border-radius:10px; border:1px solid #cfdbd3; }
@@ -95,7 +98,7 @@
 <nav id="nav"><button data-p="resv" class="on">📋<br>予約</button><button data-p="shift">📅<br>出勤・休み</button><button data-p="staff">👤<br>セラピスト</button><button data-p="menu">💆<br>コース・割引</button></nav>
 <main id="app">
   <section id="p-resv">
-  <button class="btn main" id="newBtn" style="margin:0 0 12px">☎ 電話予約を入力する</button>
+  <button class="btn main" id="newBtn" style="margin:0 0 12px">＋ 予約を入れる（電話・来店）</button>
   <div class="card">
     <h3 id="rlTitle">📋 これからのご予約</h3>
     <div class="tabs"><button class="chip on" id="tabA">予約中</button><button class="chip" id="tabC">キャンセル</button><button class="chip" id="tabM">✉ メッセージ</button></div>
@@ -241,7 +244,7 @@ function renderList() {
     const e = document.createElement('div');
     e.className = 'rl' + (cx ? ' cx' : '');
     const tel = r.tel ? '<a href="tel:' + esc(r.tel.replace(/[^0-9+]/g, '')) + '">☎ ' + esc(r.tel) + '</a>' : '';
-    e.innerHTML = '<div class="when">' + fmt(r.date) + ' ' + r.start + '〜' + r.end + (r.id ? '<span class="no">No.' + esc(r.id) + '</span>' : '') + (r.phone ? '<span class="no">☎電話</span>' : '') + (cx ? '<span class="cxtag">キャンセル</span>' : '') + '</div>'
+    e.innerHTML = '<div class="when">' + fmt(r.date) + ' ' + r.start + '〜' + r.end + (r.id ? '<span class="no">No.' + esc(r.id) + '</span>' : '') + (r.via === '電話' ? '<span class="no">☎電話</span>' : r.via === '来店' ? '<span class="no">🚶来店</span>' : '') + (cx ? '<span class="cxtag">キャンセル</span>' : '') + '</div>'
       + '<div class="who">' + esc(r.name) + ' 様　' + '</div>'
       + '<div class="sub">' + esc(r.menu) + (r.price ? '　' + esc(r.price) : '') + (r.disc ? '（' + esc(r.disc) + '）' : '') + '</div>'
       + '<div class="sub">担当：' + esc(r.staff) + (r.nominated === undefined ? '' : r.nominated ? '（指名）' : '（フリー）') + (tel ? '　' + tel : '') + '</div>'
@@ -617,7 +620,7 @@ function hourRow(box, label, v, dflt) {
 }
 
 // ---------- 一覧（セラピスト・営業時間・コース・割引） ----------
-function drawItems(id, list, html, edit, none) {
+function drawItems(id, list, html, edit, none, add) {
   const box = $(id);
   box.innerHTML = list.length ? '' : '<p class="hint">' + none + '</p>';
   list.forEach(function (x) {
@@ -628,7 +631,17 @@ function drawItems(id, list, html, edit, none) {
     b.className = 'edit';
     b.textContent = '編集';
     b.onclick = function () { edit(x); };
-    it.appendChild(b);
+    const acts = document.createElement('div');
+    acts.className = 'acts';
+    if (add && x.visible) {
+      const a = document.createElement('button');
+      a.className = 'edit add';
+      a.textContent = '＋予約';
+      a.onclick = function () { add(x); };
+      acts.appendChild(a);
+    }
+    acts.appendChild(b);
+    it.appendChild(acts);
     box.appendChild(it);
   });
 }
@@ -637,8 +650,9 @@ function yen(p) { return p === '' ? '料金の表示なし' : '¥' + Number(p).t
 
 function renderStaffTab() {
   drawItems('staffList', data.staff, function (x) {
-    return '<b>' + esc(x.name) + '</b>' + (x.nominate ? '<span class="pill">指名可能</span>' : '<span class="pill g">フリーのみ</span>') + (x.visible ? '' : HIDDEN) + (x.desc ? '<br><small>' + esc(x.desc) + '</small>' : '');
-  }, editStaff, 'まだ登録がありません。');
+    return '<b>' + esc(x.name) + '</b>' + (x.nominate ? '<span class="pill">指名可能</span>' : '<span class="pill g">フリーのみ</span>') + (x.visible ? '' : HIDDEN) + (x.desc ? '<br><small>' + esc(x.desc) + '</small>' : '')
+      + '<br><small>' + (x.guide ? '📍 ' + esc(x.guide.split('\n')[0]) : '📍 ルーム案内：未入力') + '</small>';
+  }, editStaff, 'まだ登録がありません。', function (x) { newResv(x.name); });
   $('hoursList').innerHTML = WD.map(function (w, i) { return '<p class="hint">' + w + '：' + (data.hours[i].length ? hoursText(data.hours[i]) : '定休日') + '</p>'; }).join('');
 }
 function editStaff(x) {
@@ -647,6 +661,7 @@ function editStaff(x) {
     { k: 'name', label: '名前', v: x.name },
     { k: 'nominate', label: '指名可能（お客様の指名リストに出す）', type: 'check', v: n || x.nominate },
     { k: 'desc', label: '紹介（指名リストに表示・任意）', v: x.desc, ph: '例：もみほぐし歴10年。強めが得意です' },
+    { k: 'guide', label: '備考：ルーム案内（住所・部屋番号・入り方など。この人の予約が入ると、お客様のLINEに届きます）', type: 'area', v: x.guide, ph: '例：〇〇市〇〇町1-2-3 〇〇ビル 201号室\n着いたらインターホンで「201」を押してください。' },
     { k: 'hours', label: 'いつもの出勤時間（日によって違うときは「出勤・休み」で変更）', type: 'hours', v: x.hoursText || [], dflt: true },
     { k: 'visible', label: '予約を受け付ける（外すと、この人への新しい予約を止めます）', type: 'check', v: n || x.visible },
   ], function (v) { return call('adminSaveStaff', x.name || '', v); },
@@ -695,52 +710,84 @@ async function changeStaff(r) {
   let names;
   try { names = await call('adminFreeStaff', r.id); } catch (e) { return; }
   if (!names.some(function (n) { return n !== r.staff; })) { toast('この時間に空いているセラピストが、ほかにいません'); return; }
-  openForm('担当の変更', [{ k: 'staff', type: 'pick', v: r.staff, opts: names.map(function (n) { return [n, n]; }),
-    label: fmt(r.date) + ' ' + r.start + '〜' + r.end + '　' + r.name + ' 様' + (r.nominated ? '（' + r.staff + 'さんをご指名の予約です）' : '') + '　空いている人：' }],
-  function (v) { return call('adminChangeStaff', r.id, v.staff); }, null, '変更する');
+  openForm('担当の変更', (r.line ? [{ k: 'notify', type: 'check', v: true, label: '新しい担当のルーム案内を、お客様のLINEに送る' }] : []).concat([{ k: 'staff', type: 'pick', v: r.staff, opts: names.map(function (n) { return [n, n]; }),
+    label: fmt(r.date) + ' ' + r.start + '〜' + r.end + '　' + r.name + ' 様' + (r.nominated ? '（' + r.staff + 'さんをご指名の予約です）' : '') + '　空いている人：' }]).reverse(),
+  async function (v) {
+    const c = await call('adminChangeStaff', r.id, v.staff, v.notify);
+    if (c.notified === false) await ask('担当は変更しましたが、ルーム案内はLINEで送れませんでした。\nこのセラピストのルーム案内が入力されているか確認して、お客様にご連絡ください。', 'OK', { only: true });
+  }, null, '変更する');
 }
 
-// ---------- 電話予約の入力 ----------
-$('newBtn').onclick = function () {
+// ---------- 電話・来店予約の入力 ----------
+function nowJst() { return new Date(Date.now() + 9 * 3600000).toISOString(); }   // 日本時間の 'YYYY-MM-DDTHH:MM…'
+$('newBtn').onclick = function () { newResv(''); };
+function newResv(who) {
   const menus = data.menus.filter(function (m) { return m.visible; }), discs = data.discounts.filter(function (d) { return d.visible; });
   if (!menus.length || !active().length) { toast('先にコースとセラピストを登録してください'); return; }
-  const v = { menu: menus[0].name, disc: '', staff: '', date: data.today, time: '' };
-  let slots = [], seq = 0;
-  openForm('☎ 電話予約の入力', [], async function () {
+  const today = nowJst().slice(0, 10);
+  const v = { via: '電話', menu: menus[0].name, disc: '', staff: who, date: today, time: '' };
+  let slots = [], seq = 0, past = false;
+  openForm('予約を入れる' + (who ? '（' + who + '）' : ''), [], async function () {
     if (!v.time) throw new Error('時間を選んでください。');
     const r = await call('adminAddResv', Object.assign({ name: $('pName').value, tel: $('pTel').value, note: $('pNote').value }, v));
-    await ask('予約番号：' + r.id + '\n' + fmt(v.date) + ' ' + v.time + '〜\n' + v.menu + '\n担当：' + r.staff + '\n' + $('pName').value.trim() + ' 様', 'OK', { title: '✅ 予約を入れました', only: true });
+    await ask('予約番号：' + r.id + '\n' + fmt(v.date) + ' ' + v.time + '〜\n' + v.menu + '\n担当：' + r.staff + '\n' + r.name + ' 様' + (r.guide ? '\n\n📍 お客様にお伝えするルーム案内\n' + r.guide : ''), 'OK', { title: '✅ 予約を入れました', only: true });
   }, null, '予約を入れる');
-  $('formBody').innerHTML = '<label class="f">コース</label><select id="pMenu"></select><div id="pDiscRow"><label class="f">割引</label><select id="pDisc"></select></div><p class="hint" id="pPrice"></p>'
-    + '<label class="f">日付</label><input class="in" type="date" id="pDate"><label class="f">担当</label><div class="row" id="pStaff"></div>'
-    + '<label class="f">時間</label><div class="slots" id="pTimes"></div><label class="f">お名前</label><input class="in" id="pName" maxlength="50"><label class="f">電話番号（任意）</label><input class="in" id="pTel" type="tel" maxlength="20"><label class="f">メモ（任意）</label><input class="in" id="pNote" maxlength="300">';
+  $('formBody').innerHTML = '<label class="f">受付</label><div class="row" id="pVia"></div><label class="f">担当</label><div class="row" id="pStaff"></div>'
+    + '<label class="f">コース</label><select id="pMenu"></select><div id="pDiscRow"><label class="f">割引</label><select id="pDisc"></select></div><p class="hint" id="pPrice"></p>'
+    + '<label class="f">日付</label><div class="row" id="pDays" style="margin-bottom:6px"></div><input class="in" type="date" id="pDate">'
+    + '<label class="f">時間</label><div class="slots" id="pTimes"></div><label class="f">お名前（任意）</label><input class="in" id="pName" maxlength="50"><label class="f">電話番号（任意）</label><input class="in" id="pTel" type="tel" maxlength="20"><label class="f">メモ（任意）</label><input class="in" id="pNote" maxlength="300">';
   const opt = function (el, list) { list.forEach(function (o) { const x = document.createElement('option'); x.value = o[0]; x.textContent = o[1]; el.appendChild(x); }); };
   opt($('pMenu'), menus.map(function (m) { return [m.name, m.name + '（' + m.duration + '分）']; }));
   opt($('pDisc'), [['', 'なし']].concat(discs.map(function (d) { return [d.name, d.name]; })));
   $('pDiscRow').style.display = discs.length ? 'block' : 'none';
-  $('pDate').value = v.date; $('pDate').min = data.today;
+  $('pDate').value = v.date; $('pDate').min = today;
   const price = function () {
     const m = menus.filter(function (x) { return x.name === v.menu; })[0], d = discs.filter(function (x) { return x.name === v.disc; })[0];
     if (m.price === '') { $('pPrice').textContent = ''; return; }
     const p = !d ? +m.price : d.pct ? Math.floor(m.price * (100 - d.value) / 100) : Math.max(0, m.price - d.value);
     $('pPrice').textContent = '料金：' + yen(p) + (d ? '（通常 ' + yen(m.price) + '）' : '');
   };
-  const drawTimes = function () {
-    const s = $('pStaff'), t = $('pTimes');
-    s.innerHTML = ''; t.innerHTML = '';
-    [['', 'フリー（順番に自動）']].concat(active().map(function (x) { return [x.name, x.name]; })).forEach(function (o) {
-      const b = document.createElement('button'); b.className = 'chip' + (v.staff === o[0] ? ' on' : ''); b.textContent = o[1];
-      b.onclick = function () { v.staff = o[0]; drawTimes(); };
-      s.appendChild(b);
+  const chipRow = function (id, list, cur, pick) {
+    $(id).innerHTML = '';
+    list.forEach(function (o) {
+      const b = document.createElement('button'); b.className = 'chip' + (cur === o[0] ? ' on' : ''); b.textContent = o[1];
+      b.onclick = function () { pick(o[0]); };
+      $(id).appendChild(b);
     });
-    const ok = slots.filter(function (x) { return !v.staff || x[1].indexOf(v.staff) >= 0; }).map(function (x) { return pad(Math.floor(x[0] / 60)) + ':' + pad(x[0] % 60); });
+  };
+  // 来店のときは、今日の今の時間（なければ次に空く時間）を選んでおく
+  const drawVia = function () {
+    chipRow('pVia', [['電話', '☎ 電話'], ['来店', '🚶 直接来店']], v.via, function (x) {
+      v.via = x; v.time = ''; drawVia();
+      if (x === '来店' && v.date !== today) setDate(today); else drawTimes();
+    });
+  };
+  const setDate = function (d) { v.date = d; $('pDate').value = d; drawDays(); reload(); };
+  const drawDays = function () {
+    const t = new Date(today + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 1);
+    chipRow('pDays', [[today, '今日'], [t.toISOString().slice(0, 10), '明日']], v.date, setDate);
+  };
+  const drawTimes = function () {
+    const t = $('pTimes');
+    t.innerHTML = '';
+    chipRow('pStaff', active().map(function (x) { return [x.name, x.name]; }).concat([['', 'おまかせ（順番に自動）']]), v.staff, function (x) { v.staff = x; drawTimes(); });
+    const all = slots.filter(function (x) { return !v.staff || x[1].indexOf(v.staff) >= 0; }).map(function (x) { return pad(Math.floor(x[0] / 60)) + ':' + pad(x[0] % 60); });
+    // 今日は、今より前の時間をかくす（あとから入れるときは「過ぎた時間も表示」）
+    const n = nowJst(), from = v.date === today ? n.slice(11, 14) + pad(Math.floor(+n.slice(14, 16) / 15) * 15) : '';
+    const ok = past ? all : all.filter(function (h) { return h >= from; });
     if (ok.indexOf(v.time) < 0) v.time = '';
+    if (!v.time && v.via === '来店') v.time = ok.filter(function (h) { return h >= from; })[0] || '';
     ok.forEach(function (h) {
       const b = document.createElement('button'); b.className = 'chip' + (v.time === h ? ' on' : ''); b.textContent = h;
       b.onclick = function () { v.time = h; drawTimes(); };
       t.appendChild(b);
     });
     if (!ok.length) t.innerHTML = '<p class="hint" style="grid-column:1/-1">空いている時間がありません。</p>';
+    if (!past && ok.length < all.length) {
+      const b = document.createElement('button'); b.className = 'chip'; b.style.gridColumn = '1/-1'; b.textContent = '過ぎた時間も表示';
+      b.onclick = function () { past = true; drawTimes(); };
+      t.appendChild(b);
+    }
   };
   const reload = async function () {
     price();
@@ -753,9 +800,9 @@ $('newBtn').onclick = function () {
   };
   $('pMenu').onchange = function () { v.menu = $('pMenu').value; reload(); };
   $('pDisc').onchange = function () { v.disc = $('pDisc').value; price(); };
-  $('pDate').onchange = function () { v.date = $('pDate').value; reload(); };
-  reload();
-};
+  $('pDate').onchange = function () { setDate($('pDate').value); };
+  drawVia(); drawDays(); reload();
+}
 
 if (!KEY) showMessage('このページは管理者専用です。\nLINEで「管理画面」と送って、届いたボタンから開いてください。');
 else load(true);

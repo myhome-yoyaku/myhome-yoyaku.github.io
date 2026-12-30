@@ -106,6 +106,11 @@
   .done .big { font-size:52px; }
   .done h1 { font-size:21px; margin:6px 0 16px; color:var(--brown); }
   .msg { text-align:center; padding:28px 16px; white-space:pre-line; }
+  .warn { background:#fff3f0; border:1.5px solid #eec3ba; color:#a93226; border-radius:14px; padding:11px 14px; margin-bottom:14px; font-size:14px; font-weight:bold; white-space:pre-line; }
+  .guide { background:var(--soft); border-radius:12px; padding:11px 13px; margin:4px 0 10px; font-size:14px; white-space:pre-line; overflow-wrap:anywhere; text-align:left; }
+  .guide b { display:block; color:var(--brown); font-size:13px; margin-bottom:3px; }
+  /* 予約中の方には予約の欄だけを見せる（1人1件まで） */
+  .booked #steps, .booked .bar, .booked .new { display:none !important; }
 
   #toast { position:fixed; left:50%; bottom:150px; transform:translateX(-50%); background:#27332c; color:#fff; padding:12px 16px; border-radius:12px; font-size:14px; opacity:0; transition:opacity .3s; pointer-events:none; z-index:20; width:max-content; max-width:90%; text-align:center; white-space:pre-line; }
   #toast.show { opacity:.96; }
@@ -121,6 +126,7 @@
 <div class="steps" id="steps"></div>
 
 <main id="app">
+  <div class="warn" id="topNotice" style="display:none"></div>
   <div class="card friend" id="friendCard" style="display:none">
     <p>📩 ご予約の確認はLINEでお送りします。<br>先に <b>LINE公式アカウント「MyHome」</b> を友だち追加してください。</p>
     <a class="add" id="addFriend" href="#">友だち追加する</a>
@@ -133,29 +139,29 @@
     <p class="hint" id="mineHint"></p>
   </div>
 
-  <div class="card" id="introCard" style="display:none">
+  <div class="card new" id="introCard" style="display:none">
     <div class="intro">
       <div class="badge" id="introBadge"></div>
       <p id="introText"></p>
     </div>
   </div>
 
-  <div class="card" id="discCard" style="display:none">
+  <div class="card new" id="discCard" style="display:none">
     <h2>🏷 割引を選ぶ</h2>
     <div id="discs"></div>
   </div>
 
-  <div class="card" id="cMenu" style="display:none">
+  <div class="card new" id="cMenu" style="display:none">
     <h2><span class="num" data-n="menu"></span>コースを選ぶ</h2>
     <div id="menus"></div>
   </div>
 
-  <div class="card off" id="cStaff" style="display:none">
+  <div class="card new off" id="cStaff" style="display:none">
     <h2><span class="num" data-n="staff"></span>担当を選ぶ</h2>
     <div id="staffs"></div>
   </div>
 
-  <div class="card" id="cDate">
+  <div class="card new" id="cDate">
     <h2><span class="num" data-n="date"></span>日付を選ぶ</h2>
     <div class="mnav"><button id="prev" aria-label="前の月">‹</button><b id="mtitle"></b><button id="next" aria-label="次の月">›</button></div>
     <div class="grid" id="cal"></div>
@@ -163,12 +169,12 @@
     <p class="hint" id="noDays" style="display:none">申し訳ありません。現在ご案内できる日がありません。</p>
   </div>
 
-  <div class="card off" id="cTime">
+  <div class="card new off" id="cTime">
     <h2><span class="num" data-n="time"></span>時間を選ぶ</h2>
     <div class="times" id="times"><p class="hint">先に日付を選んでください。</p></div>
   </div>
 
-  <div class="card off" id="cInfo">
+  <div class="card new off" id="cInfo">
     <h2><span class="num" data-n="info"></span>お客様情報</h2>
     <label class="f" for="name">お名前<span class="req">必須</span></label>
     <input class="tx" id="name" autocomplete="off" placeholder="例：山田 花子" maxlength="50">
@@ -178,7 +184,6 @@
     <div class="err" id="telErr">電話番号を正しく入力してください（例：090-1234-5678）。</div>
     <label class="f" for="note">ご要望・ご質問<span class="opt">任意</span></label>
     <textarea id="note" maxlength="300" placeholder="例：肩と腰がつらいです／強めが好みです"></textarea>
-    <div class="notice" id="notice" style="display:none"></div>
   </div>
 </main>
 
@@ -275,7 +280,8 @@ async function load(first) {
     return;
   }
   document.title = data.shopName + ' ご予約';
-  if (data.notice) { $('notice').style.display = 'block'; $('notice').textContent = '📝 ' + data.notice; }
+  $('topNotice').style.display = data.notice ? 'block' : 'none';
+  $('topNotice').textContent = '⚠ ' + data.notice;
   single = data.menus.length === 1;
   if (single) menu = data.menus[0];
   else if (menu) menu = data.menus.filter(function (m) { return m.name === menu.name; })[0] || null;
@@ -301,7 +307,16 @@ function renderIntro() {
   $('introText').textContent = menu.desc || 'ご希望の日付と時間を選んで、お名前とお電話番号をご入力ください。';
 }
 
+function guideBox(text) {
+  const g = document.createElement('div');
+  g.className = 'guide';
+  g.innerHTML = '<b>📍 ご来店場所のご案内</b>';
+  g.appendChild(document.createTextNode(text));
+  return g;
+}
+
 function renderMine() {
+  document.body.classList.toggle('booked', data.mine.length > 0);
   $('mineCard').style.display = data.mine.length ? 'block' : 'none';
   const box = $('mineList');
   box.innerHTML = '';
@@ -312,7 +327,7 @@ function renderMine() {
     const w = document.createElement('div');
     w.className = 'when';
     const b = document.createElement('b'); b.textContent = jp(r.date) + ' ' + r.start + '〜' + r.end;
-    const s = document.createElement('small'); s.textContent = r.menu + '／担当 ' + r.staff;
+    const s = document.createElement('small'); s.textContent = r.menu + '／担当 ' + r.staff + '／予約番号 ' + r.id;
     w.appendChild(b); w.appendChild(s);
     const x = document.createElement('button');
     x.className = 'cx';
@@ -326,10 +341,11 @@ function renderMine() {
     }
     e.appendChild(w); e.appendChild(x);
     box.appendChild(e);
+    if (r.guide) box.appendChild(guideBox(r.guide));
   });
-  $('mineHint').textContent = late
+  $('mineHint').textContent = 'ご予約はお一人様1件までです。' + (late
     ? 'ご予約の' + data.cancelHours + '時間前を過ぎた予約は、お手数ですがお電話でご連絡ください。' + (data.tel ? '（📞 ' + data.tel + '）' : '')
-    : '日時の変更は、キャンセル後にあらためてご予約ください。';
+    : '日時の変更は、キャンセル後にあらためてご予約ください。');
 }
 
 // ---------- キャンセル ----------
@@ -575,7 +591,10 @@ function showDone(r, name, tel, note) {
     + '<div style="font-size:13px;color:var(--sub)">予約番号</div><div id="doneNo" style="font-size:44px;font-weight:bold;color:var(--brown);letter-spacing:3px;margin-bottom:14px"></div>'
     + '<table class="sum-t"></table>'
     + '<p class="hint" style="margin-top:16px">予約番号入りのカードをLINEにもお送りしました。<br>ご来店時に予約番号をお伝えください。</p>'
-    + '<p class="hint">キャンセルは、この予約画面をもう一度開くと「ご予約中」の右のボタンからできます。</p>';
+    + '<button class="btn ghost" id="doneMine">予約の確認・キャンセル</button>';
+  c.querySelector('#doneMine').onclick = function () { location.reload(); };
+  if (r.guide) c.insertBefore(guideBox(r.guide), c.querySelector('.hint'));
+  if (data.notice) { const w = document.createElement('div'); w.className = 'warn'; w.style.margin = '14px 0 0'; w.textContent = '⚠ ' + data.notice; c.insertBefore(w, c.querySelector('.hint')); }
   c.querySelector('#doneNo').textContent = r.id;
   const t = c.querySelector('table');
   [['コース', r.menu], ['担当', r.staff], ['日時', r.dateLabel + ' ' + r.start + '〜' + r.end], ['お名前', name + ' 様'], ['電話番号', tel]]
