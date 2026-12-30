@@ -107,6 +107,8 @@
   .done h1 { font-size:21px; margin:6px 0 16px; color:var(--brown); }
   .msg { text-align:center; padding:28px 16px; white-space:pre-line; }
   .warn { background:#fff3f0; border:1.5px solid #eec3ba; color:#a93226; border-radius:14px; padding:11px 14px; margin-bottom:14px; font-size:14px; font-weight:bold; white-space:pre-line; }
+  .room { display:inline-block; margin-left:8px; padding:1px 9px; border-radius:99px; background:var(--soft); color:var(--brown); font-size:12px; font-weight:bold; overflow-wrap:anywhere; }
+  .on .room { background:#fff; }
   .guide { background:var(--soft); border-radius:12px; padding:11px 13px; margin:4px 0 10px; font-size:14px; white-space:pre-line; overflow-wrap:anywhere; text-align:left; }
   .guide b { display:block; color:var(--brown); font-size:13px; margin-bottom:3px; }
   /* 予約中の方には予約の欄だけを見せる（1人1件まで） */
@@ -256,7 +258,7 @@ function slotsFor(m, st) {
 }
 // 割引後の料金（計算はサーバーと同じものを受け取って表示するだけ）
 function priceOf(m) { return disc ? disc.prices[data.menus.indexOf(m)] : m.price; }
-function staffLabel() { return staff < 0 ? 'フリー（指名なし）' : data.staff[staff].name; }
+function staffLabel() { return staff < 0 ? 'フリー（指名なし）' : data.staff[staff].name + (data.staff[staff].room ? '（' + data.staff[staff].room + '）' : ''); }
 function showFirstMonth() {
   const first = Object.keys(slotsFor(menu, staff)).sort()[0];
   const p = (first || data.today).split('-');
@@ -435,17 +437,18 @@ function renderMenus() {
 function renderStaff() {
   const box = $('staffs');
   box.innerHTML = '';
-  const add = function (i, name, desc) {
+  const add = function (i, name, desc, room) {
     const e = document.createElement('div');
     e.className = 'menu' + (staff === i ? ' on' : '');
     e.innerHTML = '<b></b><div class="meta"></div>';
     e.querySelector('b').textContent = name;
+    if (room) { const r = document.createElement('span'); r.className = 'room'; r.textContent = room; e.querySelector('b').after(r); }
     e.querySelector('.meta').textContent = desc;
     e.onclick = function () { staff = i; date = ''; time = ''; showFirstMonth(); render(); goTo('cDate'); };
     box.appendChild(e);
   };
   add(-1, 'フリー（指名なし）', '空いているセラピストが担当します。選べる時間がいちばん多くなります。');
-  data.staff.forEach(function (x, i) { add(i, x.name, x.desc); });
+  data.staff.forEach(function (x, i) { add(i, x.name, x.desc, x.room); });
 }
 
 function renderCal() {

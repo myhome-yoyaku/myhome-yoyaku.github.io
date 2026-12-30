@@ -650,7 +650,7 @@ function yen(p) { return p === '' ? '料金の表示なし' : '¥' + Number(p).t
 
 function renderStaffTab() {
   drawItems('staffList', data.staff, function (x) {
-    return '<b>' + esc(x.name) + '</b>' + (x.nominate ? '<span class="pill">指名可能</span>' : '<span class="pill g">フリーのみ</span>') + (x.visible ? '' : HIDDEN) + (x.desc ? '<br><small>' + esc(x.desc) + '</small>' : '')
+    return '<b>' + esc(x.name) + '</b>' + (x.room ? '<span class="pill">🚪 ' + esc(x.room) + '</span>' : '') + (x.nominate ? '<span class="pill">指名可能</span>' : '<span class="pill g">フリーのみ</span>') + (x.visible ? '' : HIDDEN) + (x.desc ? '<br><small>' + esc(x.desc) + '</small>' : '')
       + '<br><small>' + (x.guide ? '📍 ' + esc(x.guide.split('\n')[0]) : '📍 ルーム案内：未入力') + '</small>';
   }, editStaff, 'まだ登録がありません。', function (x) { newResv(x.name); });
   $('hoursList').innerHTML = WD.map(function (w, i) { return '<p class="hint">' + w + '：' + (data.hours[i].length ? hoursText(data.hours[i]) : '定休日') + '</p>'; }).join('');
@@ -661,6 +661,7 @@ function editStaff(x) {
     { k: 'name', label: '名前', v: x.name },
     { k: 'nominate', label: '指名可能（お客様の指名リストに出す）', type: 'check', v: n || x.nominate },
     { k: 'desc', label: '紹介（指名リストに表示・任意）', v: x.desc, ph: '例：もみほぐし歴10年。強めが得意です' },
+    { k: 'room', label: 'ルーム名（予約画面で名前の右に表示・任意）', v: x.room, ph: '例：ルームA' },
     { k: 'guide', label: '備考：ルーム案内（住所・部屋番号・入り方など。この人の予約が入ると、お客様のLINEに届きます）', type: 'area', v: x.guide, ph: '例：〇〇市〇〇町1-2-3 〇〇ビル 201号室\n着いたらインターホンで「201」を押してください。' },
     { k: 'hours', label: 'いつもの出勤時間（日によって違うときは「出勤・休み」で変更）', type: 'hours', v: x.hoursText || [], dflt: true },
     { k: 'visible', label: '予約を受け付ける（外すと、この人への新しい予約を止めます）', type: 'check', v: n || x.visible },
